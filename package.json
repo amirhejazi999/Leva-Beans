@@ -1,0 +1,14 @@
+{
+  "name": "levabeans",
+  "private": true,
+  "workspaces": ["server", "web"],
+  "scripts": {
+    "dev": "concurrently -n api,web -c yellow,cyan \"npm -w server run dev\" \"npm -w web run dev\"",
+    "seed": "npm -w server run seed",
+    "build": "npm -w web run build",
+    "start": "npm -w server run start"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

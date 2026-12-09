@@ -1,0 +1,131 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/vazirmatn';
+
+@theme {
+  --font-sans: 'Vazirmatn Variable', 'Vazirmatn', system-ui, sans-serif;
+
+  --color-espresso-950: #170e0a;
+  --color-espresso-900: #241610;
+  --color-espresso-800: #352118;
+  --color-espresso-700: #4e3224;
+  --color-espresso-600: #6b4633;
+  --color-espresso-500: #8a5e45;
+
+  --color-crema-600: #a86f32;
+  --color-crema-500: #c48a48;
+  --color-crema-400: #d6a66c;
+  --color-crema-300: #e6c49a;
+  --color-crema-200: #f0dcc0;
+  --color-crema-100: #f7ecdd;
+  --color-crema-50: #fbf6ef;
+
+  --color-paper: #fcfaf7;
+  --color-ink: #1f1712;
+  --color-muted: #7a6b61;
+  --color-line: #ece4da;
+
+  --radius-card: 1.25rem;
+  --shadow-card: 0 1px 2px rgb(36 22 16 / 0.04), 0 8px 24px -12px rgb(36 22 16 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(36 22 16 / 0.05), 0 18px 40px -16px rgb(36 22 16 / 0.25);
+
+  --animate-fade-up: fade-up 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+  body {
+    @apply bg-paper text-ink font-sans antialiased;
+    font-feature-settings: 'ss01';
+  }
+  ::selection { @apply bg-crema-200 text-espresso-900; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-crema-500; }
+  input, select, textarea, button { font: inherit; }
+  img { @apply select-none; }
+}
+
+@utility container-x {
+  @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+}
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 rounded-xl px-5 h-11 text-sm font-semibold transition
+      disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap active:scale-[.98];
+}
+@utility btn-primary {
+  @apply btn bg-espresso-900 text-crema-50 hover:bg-espresso-700;
+}
+@utility btn-accent {
+  @apply btn bg-crema-500 text-espresso-950 hover:bg-crema-400;
+}
+@utility btn-outline {
+  @apply btn border border-line bg-white text-espresso-900 hover:border-espresso-600;
+}
+@utility btn-ghost {
+  @apply btn text-espresso-800 hover:bg-crema-100;
+}
+@utility btn-danger {
+  @apply btn bg-red-600 text-white hover:bg-red-700;
+}
+@utility btn-sm {
+  @apply h-9 px-3.5 text-[13px] rounded-lg;
+}
+@utility btn-icon {
+  @apply inline-flex size-10 items-center justify-center rounded-xl transition hover:bg-crema-100 text-espresso-800;
+}
+@utility input {
+  @apply w-full h-11 rounded-xl border border-line bg-white px-3.5 text-sm text-ink placeholder:text-muted/70
+      transition focus:border-crema-500 focus:ring-4 focus:ring-crema-200/60 focus:outline-none disabled:bg-crema-50;
+  &:is(textarea) { @apply h-auto py-3 leading-7; }
+}
+@utility label {
+  @apply mb-1.5 block text-[13px] font-medium text-espresso-800;
+}
+@utility card {
+  @apply rounded-[var(--radius-card)] border border-line bg-white shadow-[var(--shadow-card)];
+}
+@utility chip {
+  @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 h-8 text-[13px] text-espresso-800
+      transition hover:border-crema-400;
+}
+@utility chip-active {
+  @apply border-espresso-900 bg-espresso-900 text-crema-50 hover:border-espresso-900;
+}
+@utility badge {
+  @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
+}
+@utility section-title {
+  @apply text-2xl sm:text-[1.75rem] font-extrabold tracking-tight text-espresso-900;
+}
+@utility eyebrow {
+  @apply text-xs font-bold uppercase tracking-[0.18em] text-crema-600;
+}
+@utility skeleton {
+  @apply animate-pulse rounded-lg bg-crema-100;
+}
+
+@layer components {
+  /* long-form content from WordPress / admin editor */
+  .prose-leva { @apply text-[15px] leading-8 text-espresso-800; }
+  .prose-leva h2 { @apply mt-9 mb-3 text-xl font-extrabold text-espresso-900; }
+  .prose-leva h3 { @apply mt-7 mb-2 text-lg font-bold text-espresso-900; }
+  .prose-leva h4 { @apply mt-5 mb-2 font-bold text-espresso-900; }
+  .prose-leva p { @apply my-3; }
+  .prose-leva ul { @apply my-3 list-disc ps-6 space-y-1.5 marker:text-crema-500; }
+  .prose-leva ol { @apply my-3 list-decimal ps-6 space-y-1.5 marker:text-crema-600; }
+  .prose-leva a { @apply text-crema-600 underline underline-offset-4 hover:text-espresso-700; }
+  .prose-leva strong { @apply font-bold text-espresso-900; }
+  .prose-leva img { @apply my-5 rounded-2xl; }
+  .prose-leva table { @apply my-5 w-full overflow-hidden rounded-xl border border-line text-sm; }
+  .prose-leva th { @apply bg-crema-100 px-3 py-2 text-start font-bold; }
+  .prose-leva td { @apply border-t border-line px-3 py-2; }
+  .prose-leva blockquote { @apply my-5 border-s-4 border-crema-400 bg-crema-50 px-5 py-3 rounded-e-xl; }
+  .prose-leva > :first-child { @apply mt-0; }
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
+}
