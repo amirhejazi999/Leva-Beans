@@ -26,6 +26,10 @@ export function PriceTag({ p, size = 'md' }: { p: Product; size?: 'md' | 'lg' })
   );
 }
 
+// Warranty can be free text ("۲۴ ماهه روپل سرویس") or a number of months
+const warrantyLabel = (w: Product['warranty']) =>
+  typeof w === 'number' ? `${faNum(w)} ماهه` : w === true ? 'دارد' : w;
+
 export default function ProductCard({ p, className }: { p: Product; className?: string }) {
   const { add } = useCart();
   const { toggleCompare, compare, toggleWishlist, wishlist } = useLists();
@@ -34,6 +38,7 @@ export default function ProductCard({ p, className }: { p: Product; className?: 
   const liked = wishlist.includes(p.id);
   const compared = compare.includes(p.id);
   const canBuy = p.inStock && !!p.finalPrice;
+  const warranty = warrantyLabel(p.warranty);
 
   const quickAdd = () => {
     if (p.variants.length || p.colors.length > 1) return nav(`/product/${p.slug}`);
@@ -49,7 +54,7 @@ export default function ProductCard({ p, className }: { p: Product; className?: 
         <div className="absolute start-3 top-3 flex flex-col items-start gap-1.5">
           {!p.inStock && <span className="badge bg-espresso-900/85 text-crema-50">ناموجود</span>}
           {p.inStock && discountPercent(p.price, p.finalPrice) > 0 && !p.variants.length && <span className="badge bg-red-600 text-white">٪{faNum(discountPercent(p.price, p.finalPrice))} تخفیف</span>}
-          {p.warranty && <span className="badge bg-white/90 text-espresso-800 shadow-sm"><ShieldCheck className="size-3.5 text-emerald-600" /> گارانتی ۲۴ ماهه</span>}
+          {warranty && <span className="badge bg-white/90 text-espresso-800 shadow-sm"><ShieldCheck className="size-3.5 text-emerald-600" /> گارانتی {warranty}</span>}
         </div>
       </Link>
       <div className="absolute end-3 top-3 flex flex-col gap-1.5 opacity-100 transition sm:translate-x-2 sm:opacity-0 sm:group-hover:translate-x-0 sm:group-hover:opacity-100">

@@ -210,6 +210,9 @@ const Dot = ({ n }: { n: number }) => (
 function Footer() {
   const { data: s } = useSettings();
   const { data: cats = [] } = useCategories();
+  // enamadCode is the seal IMAGE url; if it 404s we drop back to the plain licence link
+  const [sealBroken, setSealBroken] = useState(false);
+  const seal = s?.store.enamadCode && !sealBroken ? s.store.enamadCode : null;
   const perks = [
     { icon: Truck, t: 'ارسال همان‌روز در یزد', d: 'سایر شهرها ۲ تا ۶ روز کاری' },
     { icon: BadgeCheck, t: 'ضمانت اصالت کالا', d: 'تأمین از نمایندگی رسمی' },
@@ -272,10 +275,10 @@ function Footer() {
               {s.store.hours && <li className="flex gap-2.5"><Clock className="mt-0.5 size-4 shrink-0 text-crema-400" /><span>{s.store.hours}</span></li>}
             </ul>
           )}
-          {/* Real e-Namad seal: paste the official image URL in admin → settings (enamadCode). Never fake the seal. */}
-          {s?.store.enamadCode ? (
-            <a href={s.store.enamadUrl} target="_blank" rel="noreferrer" className="mt-5 inline-block rounded-2xl bg-white p-2">
-              <img src={s.store.enamadCode} alt="نماد اعتماد الکترونیکی" className="h-20 w-20 object-contain" />
+          {/* Real e-Namad seal only: enamadCode holds the official image URL. Never fake the seal. */}
+          {seal ? (
+            <a href={s?.store.enamadUrl || undefined} target="_blank" rel="noreferrer" className="mt-5 inline-block rounded-2xl bg-white p-2">
+              <img src={seal} alt="نماد اعتماد الکترونیکی" className="h-20 w-20 object-contain" onError={() => setSealBroken(true)} />
             </a>
           ) : s?.store.enamadUrl ? (
             <a href={s.store.enamadUrl} target="_blank" rel="noreferrer" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-xs hover:bg-white/10">

@@ -10,14 +10,20 @@ import ProductCard, { Countdown, ProductCardSkeleton } from '../components/Produ
 import { useCategories } from '../components/Layout';
 import { useSeo } from '../components/ui';
 
+// Category artwork lives in web/public/img so the old WordPress host can be retired.
+// Slugs without an entry fall back to /img/cat-<slug>.png and then to the placeholder.
 const CAT_IMG: Record<string, string> = {
-  'coffee-beans': 'https://levabeans.ir/wp-content/uploads/2025/11/photo_2025-11-18_20-10-39-1.jpg',
-  'coffee-makers': 'https://levabeans.ir/wp-content/uploads/2025/11/photo_2025-11-17_18-45-51.jpg',
-  grinders: 'https://levabeans.ir/wp-content/uploads/2025/11/photo_2025-11-17_18-58-51-1.jpg',
-  'drink-powders': 'https://levabeans.ir/wp-content/uploads/2026/12/قهوه-یزدی،کافی-میکس،هات-چاکلت.webp',
-  'barista-tools': 'https://levabeans.ir/wp-content/uploads/2026/12/نمپر.webp',
-  cleaning: 'https://levabeans.ir/wp-content/uploads/2026/12/سانتوس.webp',
+  'coffee-beans': '/img/cat-beans.png',
+  'coffee-makers': '/img/cat-makers.png',
+  grinders: '/img/cat-grinders.png',
+  'drink-powders': '/img/cat-drink.png',
+  'barista-tools': '/img/cat-tools.png',
 };
+
+const CAT_FALLBACK =
+  "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23faf5ef'/%3E%3Cpath d='M30 38h34v16a17 17 0 0 1-17 17 17 17 0 0 1-17-17z' fill='none' stroke='%23b98a5e' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M64 42h6a7 7 0 0 1 0 14h-6' fill='none' stroke='%23b98a5e' stroke-width='4'/%3E%3Cpath d='M26 80h42' stroke='%23b98a5e' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E";
+
+const catImg = (slug: string) => CAT_IMG[slug] ?? `/img/cat-${slug}.png`;
 
 const useProducts = (key: string, query: string) =>
   useQuery({ queryKey: ['products', key], queryFn: () => api<Paged<Product>>(`/products?${query}`) });
@@ -66,7 +72,7 @@ function Hero() {
         </div>
         <div className="relative animate-fade-up [animation-delay:120ms]">
           <div className="aspect-[4/3] overflow-hidden rounded-[2rem] ring-1 ring-white/10">
-            <img src={s?.home.heroImage} alt="اسپرسوساز روپل در حال دم‌آوری" className="size-full object-cover object-right" />
+            <img src={s?.home.heroImage || '/img/hero.jpg'} alt="اسپرسوساز روپل در حال دم‌آوری" className="size-full object-cover object-right" />
           </div>
           {star && (
             <Link to={`/product/${star.slug}`} className="absolute -bottom-6 start-4 flex w-72 items-center gap-3 rounded-2xl bg-white p-3 text-ink shadow-[var(--shadow-lift)] transition hover:-translate-y-1 sm:start-[-1.5rem]">
@@ -92,8 +98,16 @@ function Categories() {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
         {(roots.length ? roots : Array.from({ length: 6 }).map((_, i) => ({ id: i, slug: '', name: '', count: 0 }))).map(c => (
           <Link key={c.id} to={c.slug ? `/category/${c.slug}` : '#'} className="group flex flex-col items-center rounded-3xl border border-line bg-white p-4 text-center transition hover:-translate-y-0.5 hover:border-crema-300 hover:shadow-[var(--shadow-card)]">
-            <div className="mb-3 aspect-square w-full overflow-hidden rounded-2xl bg-crema-50">
-              {c.slug && <img src={CAT_IMG[c.slug]} alt="" loading="lazy" className="size-full object-contain p-2 transition duration-500 group-hover:scale-105" />}
+            <div className="mb-3 aspect-square w-full overflow-hidden rounded-full bg-crema-50 ring-1 ring-line/60">
+              {c.slug && (
+                <img
+                  src={catImg(c.slug)}
+                  alt=""
+                  loading="lazy"
+                  onError={e => { e.currentTarget.src = CAT_FALLBACK; }}
+                  className="size-full rounded-full object-cover transition duration-500 group-hover:scale-105"
+                />
+              )}
             </div>
             <b className="text-sm text-espresso-900">{c.name || <span className="skeleton inline-block h-4 w-20" />}</b>
             {c.slug && <span className="mt-0.5 text-xs text-muted">{faNum(c.count)} محصول</span>}
@@ -170,7 +184,7 @@ function Ctas() {
         <h3 className="mt-5 text-2xl font-extrabold text-espresso-900">کدام اسپرسوساز مناسب شماست؟</h3>
         <p className="mt-2 max-w-sm text-sm leading-7 text-espresso-700">با پاسخ به ۳ سؤال ساده درباره میزان مصرف، نوع نوشیدنی و بودجه، دستگاه مناسب را پیشنهاد می‌دهیم.</p>
         <span className="btn-primary mt-6">شروع راهنمای انتخاب <ArrowLeft className="size-4 transition group-hover:-translate-x-1" /></span>
-        <img src={CAT_IMG['coffee-makers']} alt="" className="pointer-events-none absolute -bottom-6 -end-6 hidden w-52 rounded-3xl opacity-90 mix-blend-multiply lg:block" />
+        <img src={catImg('coffee-makers')} alt="" className="pointer-events-none absolute -bottom-6 -end-6 hidden w-52 rounded-3xl opacity-90 mix-blend-multiply lg:block" />
       </Link>
       <Link to="/wholesale" className="group relative overflow-hidden rounded-[2rem] bg-espresso-900 p-8 text-crema-50 transition hover:shadow-[var(--shadow-lift)]">
         <Store className="size-10 text-crema-400" />

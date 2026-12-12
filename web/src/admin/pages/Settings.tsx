@@ -137,7 +137,18 @@ export default function SettingsPage() {
               <Field label="ساعت کاری"><input className="input" value={s.store.hours} onChange={e => up('store', { hours: e.target.value })} placeholder="شنبه تا پنجشنبه ۹ تا ۲۱" /></Field>
               <Field label="لینک نقشه (گوگل مپ / نشان / بلد)" className="sm:col-span-2"><input className="input" dir="ltr" value={s.store.mapUrl} onChange={e => up('store', { mapUrl: e.target.value })} placeholder="https://maps.app.goo.gl/…" /></Field>
               <Field label="لینک صفحه اینماد"><input className="input" dir="ltr" value={s.store.enamadUrl} onChange={e => up('store', { enamadUrl: e.target.value })} /></Field>
-              <Field label="کد نماد اعتماد (اختیاری)" hint="کد HTML یا شناسه‌ای که اینماد می‌دهد."><input className="input" dir="ltr" value={s.store.enamadCode} onChange={e => up('store', { enamadCode: e.target.value })} /></Field>
+              <Field
+                label="نشانی تصویر نشان اعتماد (اختیاری)"
+                hint="فقط آدرس خود تصویر را بگذارید، نه کد HTML. در پنل اینماد روی نشان راست‌کلیک کنید و «Copy Image Address» را بزنید. اگر خالی بماند، در فوتر فقط یک لینک ساده به صفحه مجوزها می‌آید."
+              >
+                <input className="input" dir="ltr" value={s.store.enamadCode} onChange={e => up('store', { enamadCode: e.target.value })} placeholder="https://trustseal.enamad.ir/…" />
+              </Field>
+              {s.store.enamadCode && (
+                <div className="flex items-center gap-3 rounded-xl border border-line p-3 sm:col-span-2">
+                  <img src={s.store.enamadCode} alt="" className="size-16 rounded-lg bg-white object-contain ring-1 ring-line" />
+                  <p className="text-xs text-muted">اگر تصویر بالا دیده نمی‌شود یا آیکن شکسته است، آدرس ناقص است یا به صفحه اشاره می‌کند نه به فایل تصویر.</p>
+                </div>
+              )}
               <div className="sm:col-span-2"><ImageField value={s.store.logo} onChange={v => up('store', { logo: v })} label="لوگو" /></div>
             </Grid>
           </Section>
