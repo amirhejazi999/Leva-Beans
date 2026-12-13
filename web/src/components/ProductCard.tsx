@@ -28,7 +28,7 @@ export function PriceTag({ p, size = 'md' }: { p: Product; size?: 'md' | 'lg' })
 
 // Warranty can be free text ("۲۴ ماهه روپل سرویس") or a number of months
 const warrantyLabel = (w: Product['warranty']) =>
-  typeof w === 'number' ? `${faNum(w)} ماهه` : w === true ? 'دارد' : w;
+  typeof w === 'number' ? `${faNum(w)} ماهه` : w;
 
 export default function ProductCard({ p, className }: { p: Product; className?: string }) {
   const { add } = useCart();
