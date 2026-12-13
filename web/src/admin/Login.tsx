@@ -1,8 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Coffee, Eye, EyeOff, Lock, User as UserIcon } from 'lucide-react';
 import { api, tokens } from '../lib/api';
 import type { User } from '../lib/types';
 import { Spinner, useSeo } from '../components/ui';
+
+const LOCK_MINUTES = 15;
 
 export default function Login({ onLogin }: { onLogin: (u: User) => void }) {
   useSeo('ورود به پنل مدیریت');
@@ -11,18 +13,37 @@ export default function Login({ onLogin }: { onLogin: (u: User) => void }) {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [lockedUntil, setLockedUntil] = useState(0);
+  const [now, setNow] = useState(Date.now());
+
+  const locked = lockedUntil > now;
+
+  useEffect(() => {
+    if (!lockedUntil) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [lockedUntil]);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (locked) return;
     setError(null); setBusy(true);
     try {
       const r = await api<{ token: string; user: User }>('/auth/admin/login', { body: { username: username.trim(), password }, admin: true });
       tokens.setAdmin(r.token);
       onLogin(r.user);
     } catch (err) {
-      setError((err as Error).message);
+      const msg = (err as Error).message;
+      setError(msg);
+      setPassword('');
+      // the server locks the pair for 15 minutes after 5 failures
+      if (/دقیقه دیگر/.test(msg)) setLockedUntil(Date.now() + LOCK_MINUTES * 60_000);
     } finally { setBusy(false); }
   };
+
+  const left = Math.max(0, Math.ceil((lockedUntil - now) / 1000));
+  const mm = String(Math.floor(left / 60)).padStart(2, '0');
+  const ss = String(left % 60).padStart(2, '0');
 
   return (
     <div className="relative grid min-h-screen place-items-center overflow-hidden bg-espresso-950 px-4">
@@ -52,7 +73,14 @@ export default function Login({ onLogin }: { onLogin: (u: User) => void }) {
           </div>
         </label>
         {error && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{error}</p>}
-        <button className="btn-primary mt-6 w-full" disabled={busy}>{busy && <Spinner className="size-4" />} ورود</button>
+        {locked && (
+          <p className="mt-2 text-center text-xs text-muted">
+            دوباره تلاش کنید تا <b className="tabular-nums text-espresso-900" dir="ltr">{mm}:{ss}</b>
+          </p>
+        )}
+        <button className="btn-primary mt-6 w-full" disabled={busy || locked}>
+          {busy && <Spinner className="size-4" />} {locked ? 'قفل موقت' : 'ورود'}
+        </button>
         <a href="/" className="mt-4 block text-center text-xs text-muted hover:text-crema-600">بازگشت به فروشگاه</a>
       </form>
     </div>

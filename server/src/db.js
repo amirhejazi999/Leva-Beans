@@ -162,8 +162,15 @@ export const all = (sql, ...p) => db.prepare(sql).all(...p);
 export const get = (sql, ...p) => db.prepare(sql).get(...p);
 export const run = (sql, ...p) => db.prepare(sql).run(...p);
 
+/* Nested calls join the outer transaction instead of issuing a second BEGIN. */
+let depth = 0;
 export function tx(fn) {
+  if (depth > 0) {
+    depth++;
+    try { return fn(); } finally { depth--; }
+  }
   db.exec('BEGIN');
+  depth = 1;
   try {
     const r = fn();
     db.exec('COMMIT');
@@ -171,6 +178,8 @@ export function tx(fn) {
   } catch (e) {
     db.exec('ROLLBACK');
     throw e;
+  } finally {
+    depth = 0;
   }
 }
 

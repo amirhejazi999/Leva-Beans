@@ -195,23 +195,30 @@ r.patch('/orders/:id', (req, res) => {
   const before = mapOrder(get('SELECT * FROM orders WHERE id = ?', id));
   if (!before) return bad(res, 'سفارش پیدا نشد.', 404);
   const counted = ['paid', 'processing', 'shipped', 'delivered'];
-  // Cancelling/refunding a paid order gives stock, sales count and the coupon use back.
-  if (b.status && counted.includes(before.status) && ['cancelled', 'refunded'].includes(b.status)) {
-    tx(() => {
-      for (const it of before.items) {
-        run('UPDATE products SET sales_count = MAX(sales_count - ?, 0), stock_qty = CASE WHEN stock_qty IS NULL THEN NULL ELSE stock_qty + ? END WHERE id = ?', it.qty, it.qty, it.productId);
-      }
-      if (before.coupon) run('UPDATE coupons SET used = MAX(used - 1, 0) WHERE code = ?', before.coupon);
-    });
+  const releasing = ['cancelled', 'refunded', 'failed'];
+  if (b.status && releasing.includes(b.status)) {
+    if (counted.includes(before.status)) {
+      // money already came in: give stock, sales count and the coupon use back
+      tx(() => {
+        for (const it of before.items) {
+          run('UPDATE products SET sales_count = MAX(sales_count - ?, 0), stock_qty = CASE WHEN stock_qty IS NULL THEN NULL ELSE stock_qty + ? END WHERE id = ?', it.qty, it.qty, it.productId);
+          run('UPDATE products SET in_stock = 1 WHERE id = ? AND stock_qty IS NOT NULL AND stock_qty > 0', it.productId);
+        }
+        if (before.coupon) run('UPDATE coupons SET used = MAX(used - 1, 0) WHERE code = ?', before.coupon);
+      });
+    } else if (before.status === 'pending_payment') {
+      // stock was held at checkout but never paid for — release it, nothing else to undo
+      tx(() => {
+        for (const it of before.items) {
+          run('UPDATE products SET stock_qty = CASE WHEN stock_qty IS NULL THEN NULL ELSE stock_qty + ? END WHERE id = ?', it.qty, it.productId);
+          run('UPDATE products SET in_stock = 1 WHERE id = ? AND stock_qty IS NOT NULL AND stock_qty > 0', it.productId);
+        }
+      });
+    }
   }
   run(`UPDATE orders SET status = COALESCE(?, status), tracking_code = COALESCE(?, tracking_code), admin_note = COALESCE(?, admin_note), updated_at = datetime('now') WHERE id = ?`,
     b.status ?? null, b.trackingCode ?? null, b.adminNote ?? null, id);
   res.json(mapOrder(get('SELECT * FROM orders WHERE id = ?', id)));
-});
-r.delete('/orders/demo', (_req, res) => {
-  const n = run('DELETE FROM orders WHERE is_demo = 1').changes;
-  run(`DELETE FROM inquiries WHERE name LIKE 'نمونه:%'`);
-  res.json({ deleted: n });
 });
 
 /* ---------- customers ---------- */

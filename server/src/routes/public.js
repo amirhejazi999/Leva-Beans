@@ -17,11 +17,45 @@ function overLimit(key, max, windowMs) {
   return false;
 }
 
+/* Admin login lockout: 5 failures per ip+username locks that pair for 15 minutes. */
+const loginFails = new Map();
+const LOGIN_MAX = 5;
+const LOGIN_LOCK_MS = 15 * 60_000;
+
 const r = Router();
 r.use(optionalAuth);
 
 const bad = (res, msg, code = 400) => res.status(code).json({ error: msg });
 const listProduct = row => { const p = mapProduct(row); delete p.description; delete p.seoTitle; delete p.seoDescription; return p; };
+
+/* ---------- stock reservation ---------- */
+
+/*
+ * Stock is taken when the order is created, not when it is paid: otherwise two customers can
+ * pass the "in stock" check and both pay for the last unit. Each take is a single conditional
+ * UPDATE, so it is atomic. A NULL stock_qty means unlimited and never blocks.
+ * Released when payment fails and re-taken on retry.
+ */
+function reserve(lines) {
+  const taken = [];
+  for (const l of lines) {
+    const res = run(
+      `UPDATE products SET stock_qty = CASE WHEN stock_qty IS NULL THEN NULL ELSE stock_qty - ? END
+       WHERE id = ? AND (stock_qty IS NULL OR stock_qty >= ?)`,
+      l.qty, l.productId, l.qty);
+    if (!res.changes) { release(taken); return l; }
+    run('UPDATE products SET in_stock = 0 WHERE id = ? AND stock_qty = 0', l.productId);
+    taken.push(l);
+  }
+  return null;
+}
+
+function release(lines) {
+  for (const l of lines) {
+    run('UPDATE products SET stock_qty = CASE WHEN stock_qty IS NULL THEN NULL ELSE stock_qty + ? END WHERE id = ?', l.qty, l.productId);
+    run('UPDATE products SET in_stock = 1 WHERE id = ? AND stock_qty IS NOT NULL AND stock_qty > 0', l.productId);
+  }
+}
 
 /* ---------- settings / catalog ---------- */
 
@@ -186,9 +220,25 @@ r.post('/auth/otp/verify', (req, res) => {
 });
 
 r.post('/auth/admin/login', (req, res) => {
-  const { username, password } = req.body || {};
-  const user = get(`SELECT * FROM users WHERE username = ? AND role = 'admin'`, String(username || ''));
-  if (!user || !verifyPassword(String(password || ''), user.password_hash)) return bad(res, 'نام کاربری یا رمز عبور اشتباه است.', 401);
+  const username = String(req.body?.username || '').trim();
+  const key = `${req.ip}:${username.toLowerCase()}`;
+  const now = Date.now();
+  const rec = loginFails.get(key);
+  if (rec?.until > now) {
+    return bad(res, `تلاش‌های ناموفق زیاد بود. ${Math.ceil((rec.until - now) / 60000).toLocaleString('fa-IR')} دقیقه دیگر دوباره تلاش کنید.`, 429);
+  }
+  const user = get(`SELECT * FROM users WHERE username = ? AND role = 'admin'`, username);
+  const ok = !!user && verifyPassword(String(req.body?.password || ''), user.password_hash);
+  if (!ok) {
+    const n = (rec && rec.until <= now ? 0 : rec?.n ?? 0) + 1;
+    loginFails.set(key, n >= LOGIN_MAX ? { n, until: now + LOGIN_LOCK_MS } : { n, until: 0 });
+    if (loginFails.size > 5000) for (const [k, v] of loginFails) if (!v.until || v.until < now) loginFails.delete(k);
+    const left = LOGIN_MAX - n;
+    return bad(res, left > 0
+      ? `نام کاربری یا رمز عبور اشتباه است. ${left.toLocaleString('fa-IR')} تلاش باقی مانده.`
+      : 'تلاش‌های ناموفق زیاد بود. ۱۵ دقیقه صبر کنید.', 401);
+  }
+  loginFails.delete(key);
   const u = mapUser(user);
   res.json({ token: signToken(u), user: u });
 });
@@ -278,16 +328,28 @@ r.post('/orders', requireAuth, (req, res) => {
   if (q.problems.length) return bad(res, q.problems.join(' '));
   if (!q.lines.length) return bad(res, 'سبد خرید خالی است.');
   if (coupon && q.couponError) return bad(res, q.couponError);
+
+  const conflict = reserve(q.lines);
+  if (conflict) {
+    return bad(res, `«${conflict.name}${conflict.variant ? ' – ' + conflict.variant : ''}» همین حالا تمام شد. سبد را بازبینی کنید.`, 409);
+  }
+
   const code = 'LV-' + Date.now().toString(36).toUpperCase().slice(-5) + crypto.randomInt(10, 99);
-  const order = tx(() => {
-    const ins = run(`INSERT INTO orders(code, user_id, status, items, subtotal, shipping, discount, total, coupon, customer, address, shipping_method, notes)
-      VALUES(?,?, 'pending_payment', ?,?,?,?,?,?,?,?,?,?)`, code, req.user.id, JSON.stringify(q.lines), q.subtotal, q.shipping, q.discount, q.total,
-      q.coupon || '', JSON.stringify({ name: customer.name.trim().slice(0, 80), phone }),
-      JSON.stringify({ province: address.province.trim(), city: address.city.trim(), line: address.line.trim().slice(0, 300), postalCode }),
-      shippingMethod, String(notes || '').slice(0, 500));
-    if (!req.user.name) run('UPDATE users SET name = ? WHERE id = ?', customer.name.trim().slice(0, 80), req.user.id);
-    return mapOrder(get('SELECT * FROM orders WHERE id = ?', Number(ins.lastInsertRowid)));
-  });
+  let order;
+  try {
+    order = tx(() => {
+      const ins = run(`INSERT INTO orders(code, user_id, status, items, subtotal, shipping, discount, total, coupon, customer, address, shipping_method, notes)
+        VALUES(?,?, 'pending_payment', ?,?,?,?,?,?,?,?,?,?)`, code, req.user.id, JSON.stringify(q.lines), q.subtotal, q.shipping, q.discount, q.total,
+        q.coupon || '', JSON.stringify({ name: customer.name.trim().slice(0, 80), phone }),
+        JSON.stringify({ province: address.province.trim(), city: address.city.trim(), line: address.line.trim().slice(0, 300), postalCode }),
+        shippingMethod, String(notes || '').slice(0, 500));
+      if (!req.user.name) run('UPDATE users SET name = ? WHERE id = ?', customer.name.trim().slice(0, 80), req.user.id);
+      return mapOrder(get('SELECT * FROM orders WHERE id = ?', Number(ins.lastInsertRowid)));
+    });
+  } catch (e) {
+    release(q.lines);
+    throw e;
+  }
   res.status(201).json(order);
 });
 
@@ -300,6 +362,7 @@ r.get('/orders/:code', requireAuth, (req, res) => {
 /**
  * Mock payment gateway callback. Replace with a real PSP (Zarinpal, IDPay, ...) verify call in production.
  * The success flag comes from the sandbox page in the storefront.
+ * Stock was already reserved at order creation, so only sales counters and coupons move here.
  */
 r.post('/orders/:code/pay', requireAuth, (req, res) => {
   const row = get('SELECT * FROM orders WHERE code = ?', req.params.code);
@@ -307,16 +370,16 @@ r.post('/orders/:code/pay', requireAuth, (req, res) => {
   if (!o || o.userId !== req.user.id) return bad(res, 'سفارش پیدا نشد.', 404);
   if (o.status !== 'pending_payment') return res.json(o);
   if (!req.body?.success) {
-    run(`UPDATE orders SET status = 'failed', updated_at = datetime('now') WHERE id = ?`, o.id);
+    tx(() => {
+      run(`UPDATE orders SET status = 'failed', updated_at = datetime('now') WHERE id = ?`, o.id);
+      release(o.items);
+    });
     return res.json(mapOrder(get('SELECT * FROM orders WHERE id = ?', o.id)));
   }
   tx(() => {
     run(`UPDATE orders SET status = 'paid', payment_ref = ?, updated_at = datetime('now') WHERE id = ?`, 'SANDBOX-' + crypto.randomInt(100000, 999999), o.id);
     if (o.coupon) run('UPDATE coupons SET used = used + 1 WHERE code = ?', o.coupon);
-    for (const it of o.items) {
-      run('UPDATE products SET sales_count = sales_count + ?, stock_qty = CASE WHEN stock_qty IS NULL THEN NULL ELSE MAX(stock_qty - ?, 0) END WHERE id = ?', it.qty, it.qty, it.productId);
-      run('UPDATE products SET in_stock = 0 WHERE id = ? AND stock_qty = 0', it.productId);
-    }
+    for (const it of o.items) run('UPDATE products SET sales_count = sales_count + ? WHERE id = ?', it.qty, it.productId);
   });
   res.json(mapOrder(get('SELECT * FROM orders WHERE id = ?', o.id)));
 });
@@ -324,7 +387,11 @@ r.post('/orders/:code/pay', requireAuth, (req, res) => {
 r.post('/orders/:code/retry', requireAuth, (req, res) => {
   const o = mapOrder(get('SELECT * FROM orders WHERE code = ?', req.params.code));
   if (!o || o.userId !== req.user.id) return bad(res, 'سفارش پیدا نشد.', 404);
-  if (o.status === 'failed') run(`UPDATE orders SET status = 'pending_payment', updated_at = datetime('now') WHERE id = ?`, o.id);
+  if (o.status === 'failed') {
+    const conflict = reserve(o.items);
+    if (conflict) return bad(res, `«${conflict.name}» ناموجود شد. سفارش جدید ثبت کنید.`, 409);
+    run(`UPDATE orders SET status = 'pending_payment', updated_at = datetime('now') WHERE id = ?`, o.id);
+  }
   res.json(mapOrder(get('SELECT * FROM orders WHERE id = ?', o.id)));
 });
 
