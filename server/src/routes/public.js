@@ -230,7 +230,7 @@ r.post('/auth/admin/login', (req, res) => {
   const user = get(`SELECT * FROM users WHERE username = ? AND role = 'admin'`, username);
   const ok = !!user && verifyPassword(String(req.body?.password || ''), user.password_hash);
   if (!ok) {
-    const n = (rec && rec.until <= now ? 0 : rec?.n ?? 0) + 1;
+    const n = !rec || (rec.until && rec.until <= now) ? 1 : (rec.n ?? 0) + 1;
     loginFails.set(key, n >= LOGIN_MAX ? { n, until: now + LOGIN_LOCK_MS } : { n, until: 0 });
     if (loginFails.size > 5000) for (const [k, v] of loginFails) if (!v.until || v.until < now) loginFails.delete(k);
     const left = LOGIN_MAX - n;
