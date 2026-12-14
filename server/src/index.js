@@ -6,6 +6,7 @@ import './db.js';
 import { seed } from './seed.js';
 import publicRoutes from './routes/public.js';
 import adminRoutes from './routes/admin.js';
+import { sweepUnpaid } from './sweep.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -33,5 +34,17 @@ app.use((err, _req, res, _next) => {
   res.status(err.status || 500).json({ error: err.expose ? err.message : 'خطای داخلی سرور. دوباره تلاش کنید.' });
 });
 
+/* Abandoned checkouts hold stock; release it on boot and every minute after. */
+const runSweep = () => {
+  try {
+    const n = sweepUnpaid();
+    if (n) console.log(`[sweep] released ${n} abandoned order(s)`);
+  } catch (e) { console.error('[sweep]', e.message); }
+};
+
 const port = Number(process.env.API_PORT) || 4000;
-app.listen(port, () => console.log(`[api] http://localhost:${port}`));
+app.listen(port, () => {
+  console.log(`[api] http://localhost:${port}`);
+  runSweep();
+  setInterval(runSweep, 60_000).unref();
+});
