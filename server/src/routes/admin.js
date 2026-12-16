@@ -373,3 +373,59 @@ r.put('/account/password', (req, res) => {
 });
 
 export default r;
+
+/* ---------- admin users ---------- */
+r.get('/users', (req, res) => {
+  const role = req.query.role === 'admin' ? 'admin' : 'customer';
+  res.json(all('SELECT * FROM users WHERE role = ? ORDER BY created_at DESC LIMIT 200', role).map(mapUser));
+});
+
+r.post('/users', (req, res) => {
+  const username = String(req.body?.username || '').trim().toLowerCase();
+  const password = String(req.body?.password || '');
+  const role = req.body?.role === 'admin' ? 'admin' : 'customer';
+  if (!/^[a-z0-9._-]{3,32}$/.test(username)) return bad(res, 'نام کاربری باید ۳ تا ۳۲ حرف لاتین، عدد، نقطه، خط تیره یا زیرخط باشد.');
+  if (password.length < 8) return bad(res, 'رمز عبور حداقل ۸ کاراکتر است.');
+  if (get('SELECT id FROM users WHERE username = ?', username)) return bad(res, 'این نام کاربری قبلاً گرفته شده است.');
+  const ins = run('INSERT INTO users(username, password_hash, role, name) VALUES(?,?,?,?)',
+    username, hashPassword(password), role, String(req.body?.name || '').slice(0, 80));
+  res.status(201).json(mapUser(get('SELECT * FROM users WHERE id = ?', Number(ins.lastInsertRowid))));
+});
+
+r.delete('/users/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const u = get('SELECT * FROM users WHERE id = ?', id);
+  if (!u) return bad(res, 'کاربر پیدا نشد.', 404);
+  if (u.id === req.user.id) return bad(res, 'حساب خودتان را نمی‌توانید حذف کنید.');
+  if (u.role === 'admin' && get(`SELECT COUNT(*) AS n FROM users WHERE role = 'admin'`).n <= 1) return bad(res, 'آخرین مدیر را نمی‌توان حذف کرد.');
+  run('DELETE FROM users WHERE id = ?', id);
+  res.json({ ok: true });
+});
+
+/* ---------- admin users ---------- */
+r.get('/users', (req, res) => {
+  const role = req.query.role === 'admin' ? 'admin' : 'customer';
+  res.json(all('SELECT * FROM users WHERE role = ? ORDER BY created_at DESC LIMIT 200', role).map(mapUser));
+});
+
+r.post('/users', (req, res) => {
+  const username = String(req.body?.username || '').trim().toLowerCase();
+  const password = String(req.body?.password || '');
+  const role = req.body?.role === 'admin' ? 'admin' : 'customer';
+  if (!/^[a-z0-9._-]{3,32}$/.test(username)) return bad(res, 'نام کاربری باید ۳ تا ۳۲ حرف لاتین، عدد، نقطه، خط تیره یا زیرخط باشد.');
+  if (password.length < 8) return bad(res, 'رمز عبور حداقل ۸ کاراکتر است.');
+  if (get('SELECT id FROM users WHERE username = ?', username)) return bad(res, 'این نام کاربری قبلاً گرفته شده است.');
+  const ins = run('INSERT INTO users(username, password_hash, role, name) VALUES(?,?,?,?)',
+    username, hashPassword(password), role, String(req.body?.name || '').slice(0, 80));
+  res.status(201).json(mapUser(get('SELECT * FROM users WHERE id = ?', Number(ins.lastInsertRowid))));
+});
+
+r.delete('/users/:id', (req, res) => {
+  const id = Number(req.params.id);
+  const u = get('SELECT * FROM users WHERE id = ?', id);
+  if (!u) return bad(res, 'کاربر پیدا نشد.', 404);
+  if (u.id === req.user.id) return bad(res, 'حساب خودتان را نمی‌توانید حذف کنید.');
+  if (u.role === 'admin' && get(`SELECT COUNT(*) AS n FROM users WHERE role = 'admin'`).n <= 1) return bad(res, 'آخرین مدیر را نمی‌توان حذف کرد.');
+  run('DELETE FROM users WHERE id = ?', id);
+  res.json({ ok: true });
+});

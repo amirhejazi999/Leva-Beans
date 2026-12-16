@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDown, ArrowUp, Instagram, KeyRound, MessageCircle, Plus, Save, Send, Trash2 } from 'lucide-react';
 import { api, qs } from '../../lib/api';
-import type { Paged, Product, Settings } from '../../lib/types';
+import type { Paged, Product, Settings, User } from '../../lib/types';
 import { faNum, igHref, tgHref, toEnDigits, toman, waHref } from '../../lib/format';
 import { Field, Spinner, useSeo, useToast } from '../../components/ui';
 import { CharCount, ImageField, PageHeader, Section, Tabs, fromLocalInput, toLocalInput } from '../components/kit';
@@ -85,6 +85,60 @@ function SpecialOfferPicker({ value, onChange }: { value: number | null; onChang
 }
 
 export default function SettingsPage() {
+function AdminsCard() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const { data } = useQuery({ queryKey: ['admin', 'admins'], queryFn: () => api<User[]>('/admin/users?role=admin') });
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const create = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await api('/admin/users', { method: 'POST', body: { username, password, role: 'admin' } });
+      toast('مدیر جدید ساخته شد.');
+      setUsername(''); setPassword('');
+      qc.invalidateQueries({ queryKey: ['admin', 'admins'] });
+    } catch (ex) { toast((ex as Error).message, 'error'); } finally { setBusy(false); }
+  };
+
+  const remove = async (id: number) => {
+    if (!confirm('این مدیر حذف شود؟')) return;
+    try {
+      await api(`/admin/users/${id}`, { method: 'DELETE' });
+      toast('مدیر حذف شد.');
+      qc.invalidateQueries({ queryKey: ['admin', 'admins'] });
+    } catch (ex) { toast((ex as Error).message, 'error'); }
+  };
+
+  return (
+    <Section title="مدیران پنل" description="هر مدیر با نام کاربری و رمز خودش وارد می‌شود و به همه‌ی بخش‌ها دسترسی دارد.">
+      <ul className="mb-5 divide-y divide-line rounded-xl border border-line">
+        {(data ?? []).map(u => (
+          <li key={u.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+            <span className="min-w-0">
+              <b className="block truncate text-espresso-900" dir="ltr">{u.username}</b>
+              {u.name && <span className="text-xs text-muted">{u.name}</span>}
+            </span>
+            <button type="button" onClick={() => remove(u.id)} className="btn-icon size-9 shrink-0 text-red-600 hover:bg-red-50" aria-label="حذف مدیر"><Trash2 className="size-4" /></button>
+          </li>
+        ))}
+        {!data?.length && <li className="px-4 py-3 text-sm text-muted">مدیری ثبت نشده است.</li>}
+      </ul>
+      <form onSubmit={create} className="max-w-md space-y-4">
+        <Field label="نام کاربری" hint="۳ تا ۳۲ حرف لاتین، عدد، نقطه، خط تیره یا زیرخط">
+          <input className="input" dir="ltr" autoComplete="off" value={username} onChange={e => setUsername(e.target.value)} required />
+        </Field>
+        <Field label="رمز عبور" hint="حداقل ۸ کاراکتر؛ به مدیر جدید بدهید تا خودش عوض کند">
+          <input className="input" dir="ltr" type="text" autoComplete="new-password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} required />
+        </Field>
+        <button className="btn-primary" disabled={busy}>{busy ? <Spinner className="size-4" /> : <Plus className="size-4" />} افزودن مدیر</button>
+      </form>
+    </Section>
+  );
+}
   useSeo('تنظیمات');
   const qc = useQueryClient();
   const toast = useToast();
@@ -267,7 +321,7 @@ export default function SettingsPage() {
         )}
       </form>
 
-      {tab === 'account' && <PasswordCard />}
+      {tab === 'account' && <><PasswordCard /><AdminsCard /></>}
     </div>
   );
 }
