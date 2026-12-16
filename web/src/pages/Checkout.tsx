@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Truck, Zap, Tag, ShieldCheck, LogIn, AlertTriangle } from 'lucide-react';
+import { Truck, Zap, Tag, ShieldCheck, LogIn, AlertTriangle, Clock } from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth, useCart, useSettings } from '../lib/store';
 import type { CartQuote, Order } from '../lib/types';
@@ -9,6 +9,9 @@ import { cx, faNum, toEnDigits, toman } from '../lib/format';
 import { Field, Spinner, useSeo, useToast } from '../components/ui';
 
 const PROVINCES = ['یزد', 'تهران', 'اصفهان', 'فارس', 'خراسان رضوی', 'کرمان', 'آذربایجان شرقی', 'آذربایجان غربی', 'اردبیل', 'البرز', 'ایلام', 'بوشهر', 'چهارمحال و بختیاری', 'خراسان جنوبی', 'خراسان شمالی', 'خوزستان', 'زنجان', 'سمنان', 'سیستان و بلوچستان', 'قزوین', 'قم', 'کردستان', 'کرمانشاه', 'کهگیلویه و بویراحمد', 'گلستان', 'گیلان', 'لرستان', 'مازندران', 'مرکزی', 'هرمزگان', 'همدان'];
+
+// Must match UNPAID_TIMEOUT_MIN in the server .env
+const RESERVE_MINUTES = 30;
 
 export default function Checkout() {
   useSeo('تکمیل سفارش');
@@ -146,6 +149,10 @@ export default function Checkout() {
               <div className="flex justify-between border-t border-line pt-3 text-base"><dt className="font-bold">مبلغ قابل پرداخت</dt><dd className="font-black">{toman(q?.total)}</dd></div>
             </dl>
             <button className="btn-primary mt-5 h-12 w-full text-[15px]" disabled={place.isPending || !q || !!q.problems.length}>{place.isPending ? <Spinner /> : 'ثبت سفارش و پرداخت'}</button>
+            <p className="mt-3 flex gap-2 rounded-xl bg-crema-50 p-3 text-[11px] leading-6 text-espresso-700">
+              <Clock className="mt-0.5 size-4 shrink-0 text-crema-600" />
+              <span>موجودی کالاها به مدت {faNum(RESERVE_MINUTES)} دقیقه برای شما رزرو می‌شود. اگر پرداخت را در این مدت کامل نکنید، سفارش خودکار لغو و موجودی آزاد می‌شود.</span>
+            </p>
             <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted"><ShieldCheck className="size-4 text-emerald-600" /> پرداخت از طریق درگاه امن بانکی</p>
           </div>
         </aside>
