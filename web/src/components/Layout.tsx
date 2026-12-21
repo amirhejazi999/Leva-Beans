@@ -277,14 +277,14 @@ function Footer() {
           )}
           {/* Real e-Namad seal only: enamadCode holds the official image URL. Never fake the seal. */}
           {seal ? (
-            <a href={s?.store.enamadUrl || undefined} target="_blank" rel="noreferrer" className="mt-5 inline-block rounded-2xl bg-white p-2">
-              <img src={seal} alt="نماد اعتماد الکترونیکی" className="h-20 w-20 object-contain" onError={() => setSealBroken(true)} />
-            </a>
-          ) : s?.store.enamadUrl ? (
-            <a href={s.store.enamadUrl} target="_blank" rel="noreferrer" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-xs hover:bg-white/10">
-              <BadgeCheck className="size-4 text-crema-400" /> مجوزها و نماد اعتماد
-            </a>
-          ) : null}
+  <a href={s?.store.enamadUrl || undefined} target="_blank" rel="noopener" referrerPolicy="origin" className="mt-5 inline-block rounded-2xl bg-white p-2">
+    <img src={seal} alt="نماد اعتماد الکترونیکی" referrerPolicy="origin" className="h-20 w-20 object-contain" onError={() => setSealBroken(true)} />
+  </a>
+) : s?.store.enamadUrl ? (
+  <a href={s.store.enamadUrl} target="_blank" rel="noopener" referrerPolicy="origin" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white/5 px-3 py-2 text-xs hover:bg-white/10">
+    <BadgeCheck className="size-4 text-crema-400" /> مجوزها و نماد اعتماد
+  </a>
+) : null}
         </div>
       </div>
       <div className="border-t border-white/10">
